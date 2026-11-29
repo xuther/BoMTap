@@ -219,10 +219,23 @@
     if (!id) localStorage.setItem("bomtap:player", (id = crypto.randomUUID()));
     return id;
   }
+  // Visiting with #toggle-results turns submitting off (or back on) for this browser
+  const SKIP_KEY = "bomtap:skip-results";
+  if (location.hash === "#toggle-results") {
+    try {
+      const skip = !localStorage.getItem(SKIP_KEY);
+      if (skip) localStorage.setItem(SKIP_KEY, "1");
+      else localStorage.removeItem(SKIP_KEY);
+      history.replaceState(null, "", location.pathname + location.search); // so a reload doesn't flip it back
+      alert(`Result collection is now ${skip ? "OFF" : "ON"} in this browser.`);
+    } catch { /* storage unavailable */ }
+  }
+
   // Sends today's finished game once; a failed send is retried on the next visit that day
   async function submitResult() {
     if (location.hostname !== LIVE_HOST) return;
     try {
+      if (localStorage.getItem(SKIP_KEY)) return;
       const sentKey = `bomtap:sent:${STORAGE_PREFIX}${state.dateKey}`;
       if (localStorage.getItem(sentKey)) return;
       const body = JSON.stringify({
