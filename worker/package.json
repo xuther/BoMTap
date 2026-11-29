@@ -1,0 +1,13 @@
+{
+  "name": "bomtap-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "migrate": "wrangler d1 migrations apply bomtap --remote",
+    "stats": "wrangler d1 execute bomtap --remote --command \"$(sed '/^--/d' stats.sql)\""
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  }
+}

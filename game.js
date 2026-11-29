@@ -194,7 +194,7 @@
     // count.js may be blocked or still loading; it must never break the game
     try { window.goatcounter?.count?.({ path: name, title: name, event: true }); } catch { /* ignore */ }
   }
-  // Distinct days finished in this browser, bucketed so no per-player ID is ever sent.
+  // Distinct days finished in this browser, bucketed so GoatCounter never gets a per-player ID.
   // Matches keys from every STORAGE_PREFIX version so a bump doesn't reset the count.
   function daysPlayedBucket() {
     const days = new Set([state.dateKey]);
@@ -206,6 +206,35 @@
     } catch { /* storage unavailable */ }
     const n = days.size;
     return n === 1 ? "1" : n <= 3 ? "2-3" : n <= 7 ? "4-7" : n <= 14 ? "8-14" : "15+";
+  }
+
+  // ---------- Result collection (worker/) ----------
+
+  const API = "https://bomtap-api.xuther.workers.dev";
+  const LIVE_HOST = "xuther.github.io";
+
+  // Random, anonymous, and only ever sent with results
+  function playerId() {
+    let id = localStorage.getItem("bomtap:player");
+    if (!id) localStorage.setItem("bomtap:player", (id = crypto.randomUUID()));
+    return id;
+  }
+  // Sends today's finished game once; a failed send is retried on the next visit that day
+  async function submitResult() {
+    if (location.hostname !== LIVE_HOST) return;
+    try {
+      const sentKey = `bomtap:sent:${STORAGE_PREFIX}${state.dateKey}`;
+      if (localStorage.getItem(sentKey)) return;
+      const body = JSON.stringify({
+        date: state.dateKey,
+        version: STORAGE_PREFIX.split(":")[1],
+        player: playerId(),
+        rounds: state.guesses.map((g, i) => [state.excerpts[i].start, state.excerpts[i].end, g.guess, g.points]),
+      });
+      // A string body is text/plain, which avoids a CORS preflight
+      const res = await fetch(`${API}/result`, { method: "POST", body, keepalive: true });
+      if (res.ok) localStorage.setItem(sentKey, "1");
+    } catch { /* offline, blocked or private mode: the game doesn't depend on this */ }
   }
 
   // ---------- DOM ----------
@@ -565,6 +594,7 @@
       if (state.guesses.length === ROUNDS) {
         track("finish");
         track(`days-played-${daysPlayedBucket()}`);
+        submitResult();
       }
     }
     reveal(ex, state.guesses[state.guesses.length - 1]);
@@ -676,7 +706,10 @@
   state.excerpts = pickExcerpts(mulberry32(hashStr(STORAGE_PREFIX + state.dateKey)));
   state.guesses = load(state.dateKey).slice(0, ROUNDS);
   updateHeader();
-  if (state.guesses.length >= ROUNDS) showSummary();
+  if (state.guesses.length >= ROUNDS) {
+    showSummary();
+    submitResult();
+  }
   else if (state.guesses.length > 0) startRound();
   else show(el.intro);
 })();

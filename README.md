@@ -19,7 +19,9 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 
 ## Analytics
 
-Page views and a few anonymous events go to [GoatCounter](https://xuther.goatcounter.com): `start`, `finish`, `practice`, `share`, and `days-played-*` (how many days this browser has finished, as a bucket). No cookies or player IDs. Local runs aren't counted; to exclude your own browser, visit the live site once with `#toggle-goatcounter` on the URL.
+Page views and a few anonymous events go to [GoatCounter](https://xuther.goatcounter.com): `start`, `finish`, `practice`, `share`, and `days-played-*` (how many days this browser has finished, as a bucket). GoatCounter gets no cookies or player IDs. Local runs aren't counted; to exclude your own browser, visit the live site once with `#toggle-goatcounter` on the URL.
+
+Finished daily games also go to a Cloudflare Worker and D1 database (`worker/`): guesses, points, and a random ID kept in that browser's local storage. Only the live site submits. See `worker/` for deploying (`npm run deploy`) and reading results (`npm run stats`).
 
 ## Data
 

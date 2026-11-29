@@ -1,0 +1,14 @@
+{
+  "name": "bomtap-api",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bomtap", "database_id": "da0fb068-e0b0-469b-b51a-4b0bd40f33a4" }
+  ]
+}
