@@ -158,9 +158,12 @@
   const sameChapter = (guess, ex) => chapterRange(guess)[0] === chapterRange(ex.start)[0];
   const sameBook = (guess, ex) => verses[guess].b === verses[ex.start].b;
   function pointsFor(guess, ex) {
-    const curve = 100 * Math.exp(-((distance(guess, ex) / CURVE_SCALE) ** CURVE_SHAPE));
+    const d = distance(guess, ex);
+    if (d === 0) return 100;
+    const curve = 100 * Math.exp(-((d / CURVE_SCALE) ** CURVE_SHAPE));
     const floor = sameChapter(guess, ex) ? SAME_CHAPTER_FLOOR : sameBook(guess, ex) ? SAME_BOOK_FLOOR : 0;
-    return Math.round(Math.max(curve, floor));
+    // Near misses round up to 100; only a verse inside the passage earns that
+    return Math.min(99, Math.round(Math.max(curve, floor)));
   }
   const emojiFor = (p) => (p === 100 ? "🎯" : p >= 80 ? "🟩" : p >= 50 ? "🟨" : p >= 20 ? "🟧" : "🟥");
 
@@ -183,6 +186,26 @@
   }
   function save(key, guesses) {
     try { localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(guesses)); } catch { /* private mode */ }
+  }
+
+  // ---------- Telemetry (GoatCounter; skips localhost and file:// itself) ----------
+
+  function track(name) {
+    // count.js may be blocked or still loading; it must never break the game
+    try { window.goatcounter?.count?.({ path: name, title: name, event: true }); } catch { /* ignore */ }
+  }
+  // Distinct days finished in this browser, bucketed so no per-player ID is ever sent.
+  // Matches keys from every STORAGE_PREFIX version so a bump doesn't reset the count.
+  function daysPlayedBucket() {
+    const days = new Set([state.dateKey]);
+    try {
+      for (const key of Object.keys(localStorage)) {
+        const date = /^bomtap:(?:v\d+:)?(\d{4}-\d\d-\d\d)$/.exec(key)?.[1];
+        if (date && JSON.parse(localStorage.getItem(key))?.length >= ROUNDS) days.add(date);
+      }
+    } catch { /* storage unavailable */ }
+    const n = days.size;
+    return n === 1 ? "1" : n <= 3 ? "2-3" : n <= 7 ? "4-7" : n <= 14 ? "8-14" : "15+";
   }
 
   // ---------- DOM ----------
@@ -536,7 +559,14 @@
     const points = pointsFor(state.guess, ex);
     state.guesses.push({ guess: state.guess, distance: d, points });
     state.revealed = true;
-    if (state.mode === "daily") save(state.dateKey, state.guesses);
+    if (state.mode === "daily") {
+      save(state.dateKey, state.guesses);
+      if (state.guesses.length === 1) track("start");
+      if (state.guesses.length === ROUNDS) {
+        track("finish");
+        track(`days-played-${daysPlayedBucket()}`);
+      }
+    }
     reveal(ex, state.guesses[state.guesses.length - 1]);
     updateHeader();
   }
@@ -611,9 +641,10 @@
     const total = state.guesses.reduce((sum, g) => sum + g.points, 0);
     return [
       `BoM Tap #${dayNumber(state.dateKey)} — ${total}/${ROUNDS * 100}`,
+      // Keep text on both sides of the URL: iMessage splits a leading or trailing link into its own bubble.
+      location.href.split(/[?#]/)[0],
       state.guesses.map((g) => emojiFor(g.points)).join(""),
       state.guesses.map((g) => g.points).join(" · "),
-      location.href.split(/[?#]/)[0],
     ].join("\n");
   }
 
@@ -621,6 +652,7 @@
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
+      track("share");
       el.shareBtn.textContent = "Copied!";
       setTimeout(() => (el.shareBtn.textContent = "Copy result"), 1500);
     } catch {
@@ -633,6 +665,7 @@
   el.startBtn.addEventListener("click", startRound);
   el.practiceBtn.addEventListener("click", () => {
     state.mode = "practice";
+    track("practice");
     state.excerpts = pickExcerpts(mulberry32((Math.random() * 2 ** 32) >>> 0));
     state.guesses = [];
     startRound();
