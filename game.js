@@ -211,7 +211,7 @@
   // ---------- Result collection (worker/) ----------
 
   const API = "https://bomtap-api.xuther.workers.dev";
-  const LIVE_HOST = "xuther.github.io";
+  const LIVE_HOST = "bom-tap.xuther.com";
 
   // Random, anonymous, and only ever sent with results
   function playerId() {

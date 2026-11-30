@@ -1,14 +1,17 @@
 // Collects finished daily games: POST /result { date, version, player, rounds }
 // Clients can fake results (answers and scoring ship in game.js); this only checks shape.
 
-const ORIGIN = "https://xuther.github.io";
+const ORIGINS = ["https://bom-tap.xuther.com", "https://xuther.github.io"];
 const ROUNDS = 5;
 const VERSES = 6604;
 const MAX_BODY = 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const reply = (status) =>
-  new Response(null, { status, headers: { "Access-Control-Allow-Origin": ORIGIN, Vary: "Origin" } });
+const respond = (origin, status) => {
+  const headers = { Vary: "Origin" };
+  if (ORIGINS.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return new Response(null, { status, headers });
+};
 
 const int = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
 
@@ -28,9 +31,11 @@ function validRound(r) {
 
 export default {
   async fetch(req, env) {
+    const origin = req.headers.get("Origin");
+    const reply = (status) => respond(origin, status);
     if (new URL(req.url).pathname !== "/result") return reply(404);
     if (req.method !== "POST") return reply(405);
-    if (req.headers.get("Origin") !== ORIGIN) return reply(403);
+    if (!ORIGINS.includes(origin)) return reply(403);
     // The IP is only a rate-limit key; it is never stored
     const { success } = await env.LIMIT.limit({ key: req.headers.get("CF-Connecting-IP") ?? "unknown" });
     if (!success) return reply(429);

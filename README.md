@@ -1,5 +1,7 @@
 # BoM Tap
 
+Play at https://bom-tap.xuther.com (GitHub Pages; the old `xuther.github.io/BoMTap` address redirects there).
+
 A daily guessing game: read a ~100–200 word passage from the Book of Mormon (no verse numbers, never crossing a chapter), then tap where it falls on a timeline of the whole book. Five passages a day, up to 100 points each.
 
 ## Run
